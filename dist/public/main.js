@@ -1367,7 +1367,7 @@ const MMP = {
             root.style.width = ''
         }
         if (this.position === 'top') {
-            body.classList.remove('mmp-bottom-stack')
+            if (body.classList.contains('mmp-bottom-stack')) body.classList.remove('mmp-bottom-stack')
             let host = null
 
             if (menuAtTop) {
@@ -1390,7 +1390,7 @@ const MMP = {
             return !!host
         }
 
-        body.classList.remove('mmp-embedded')
+        if (body.classList.contains('mmp-embedded')) body.classList.remove('mmp-embedded')
 
         // menu 在下：播放器嵌進底部工具列，paging 與 menu panel 之間
         if (!menuAtTop) {
@@ -1401,12 +1401,12 @@ const MMP = {
                     clearInline()
                     positioner.insertBefore(root, menuPanel)
                 }
-                body.classList.add('mmp-bottom-stack')
+                if (!body.classList.contains('mmp-bottom-stack')) body.classList.add('mmp-bottom-stack')
                 return false
             }
         }
 
-        body.classList.remove('mmp-bottom-stack')
+        if (body.classList.contains('mmp-bottom-stack')) body.classList.remove('mmp-bottom-stack')
         if (root.parentElement !== body) body.appendChild(root)
         return false
     },
@@ -1495,14 +1495,14 @@ const MMP = {
         }
 
         if (!visible || height <= 0) {
-            body.classList.remove('mmp-open');
+            if (body.classList.contains('mmp-open')) body.classList.remove('mmp-open');
             if (docEl.style.getPropertyValue('--mmp-player-height') !== '0px') {
                 docEl.style.setProperty('--mmp-player-height', '0px');
             }
             return;
         }
 
-        body.classList.add('mmp-open');
+        if (!body.classList.contains('mmp-open')) body.classList.add('mmp-open');
         const next = height + 'px';
         if (docEl.style.getPropertyValue('--mmp-player-height') !== next) {
             docEl.style.setProperty('--mmp-player-height', next);

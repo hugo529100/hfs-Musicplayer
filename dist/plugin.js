@@ -1,5 +1,5 @@
 exports.description = "A clean and pure music player with high-resolution audio support"
-exports.version = 9.1
+exports.version = 9.2
 exports.apiRequired = 9.5
 exports.repo = "hugo529100/hfs-Musicplayer"
 exports.frontend_css = "style.css"
@@ -192,6 +192,10 @@ exports.config = {
 exports.configDialog = { maxWidth: '55em' }
 
 exports.changelog = [
+    {
+        "version": 9.2,
+        "message": "Idempotent body classes: the layout sync runs every animation frame (observer driven) and used to call classList.remove/add for mmp-embedded / mmp-bottom-stack / mmp-open unconditionally. Assignment of an unchanged value still emits a MutationRecord, so the sync kept feeding every plugin's MutationObserver (measured ~180 body class mutations per second while idle). The writes are now skipped when the class is already in the wanted state.",
+    },
     { version: 8.4, message: "Add 'Show volume control' option (default on); when off, volume is fixed at 100%" },
     { version: 8.3, message: "Split file-menu entries: audio files and folders have independent toggles" },
     { version: 8.0, message: "Bypass koa response handling: use ctx.respond=false + ctx.res directly" },
