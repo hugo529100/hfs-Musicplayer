@@ -1003,13 +1003,10 @@ const MMP = {
     },
 
     async getPlaylist(folderUri, forceRefresh = false) {
-        // List-cache frozen mode: always re-read from the frozen listing,
-        // never trust a possibly stale normal-folder cache
-        const frozenNow = document.body.classList.contains('lc-frozen')
         if (!this.cfg.enable_cache) {
             return this.fetchPlaylistFromServer(folderUri)
         }
-        if (forceRefresh || frozenNow || !this.folderCache.has(folderUri)) {
+        if (forceRefresh || !this.folderCache.has(folderUri)) {
             const playlist = await this.fetchPlaylistFromServer(folderUri)
             this.folderCache.set(folderUri, playlist)
             this.persistPlaylistData()
@@ -1018,35 +1015,7 @@ const MMP = {
         return this.folderCache.get(folderUri)
     },
 
-    // If List-cache serves this folder in frozen mode, return its complete
-    // entry list (all packets) instead of requesting HFS's list API.
-    async fetchFrozenEntries(folderUri) {
-        if (!document.body.classList.contains('lc-frozen')) return null
-        if (!window.HFS || typeof HFS.customRestCall !== 'function') return null
-        const uri = folderUri.endsWith('/') ? folderUri : folderUri + '/'
-        try {
-            const meta = await HFS.customRestCall('lc_meta', { uri })
-            if (!meta || !meta.frozen) return null
-            const all = await HFS.customRestCall('lc_all', { uri })
-            if (!all || !Array.isArray(all.entries)) return null
-            return all.entries
-        } catch (e) {
-            return null
-        }
-    },
-
     async fetchPlaylistFromServer(folderUri) {
-        // 聯動 List-cache：frozen list mode 下遍歷 lc_all 的完整清單
-        const frozenEntries = await this.fetchFrozenEntries(folderUri)
-        if (frozenEntries) {
-            return frozenEntries
-                .filter(f => f && f.n && this.audio_formats.test(f.n))
-                .map(f => ({
-                    name: f.n,
-                    uri: folderUri + encodeURIComponent(f.n)
-                }))
-        }
-
         try {
             const res = await fetch(`/~/api/get_file_list?uri=${encodeURIComponent(folderUri)}`)
             const data = await res.json()
@@ -1523,7 +1492,6 @@ const MMP = {
             // menu 在下時，底部工具列高度（paging/menu）改變要重算播放器 bottom
             document.querySelector('.bottom-bar-stack-positioner'),
             // paging 被抽出工具列排版後，顯示/隱藏或高度變化也要重算留白
-            document.getElementById('lc-paging'),
             document.getElementById('paging')
         ].filter(Boolean);
         const prev = this._observedLayoutPanels || [];

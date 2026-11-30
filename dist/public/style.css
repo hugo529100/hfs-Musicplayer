@@ -4,7 +4,7 @@
    底置：
    - .mmp 固定在 bottom: 0，永遠是畫面最底層的 UI；
    - HFS 的 .bottom-bar-stack-positioner（內含原生 #paging、
-     List-cache 的 #lc-paging、剪貼簿列等）在播放器顯示時，
+     剪貼簿列等）在播放器顯示時，
      整體上移「播放器高度」，所以 paging 會緊貼在播放器頂部；
    - .bottom-bar-stack 同時補上等高的 padding-bottom，替播放器
      保留底部空間，目錄列表捲動到底部時，最後的檔案可以完全
@@ -82,9 +82,8 @@ body.mmp-open.mmp-position-bottom.mmp-bottom-stack #mmp-audio {
 }
 
 /* 原生 #paging 在 Orange theme 是透明底；positioner 透明後要自己補回
-   底色，否則會和後面的 dir 混在一起。List-cache paging 與 menu 同理。 */
+   底色，否則會和後面的 dir 混在一起。menu 同理。 */
 body.mmp-open.mmp-position-bottom.mmp-bottom-stack #paging,
-body.mmp-open.mmp-position-bottom.mmp-bottom-stack #lc-paging,
 body.mmp-open.mmp-position-bottom.mmp-bottom-stack #menu-panel {
     background-color: var(--bg);
 }
