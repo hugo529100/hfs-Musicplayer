@@ -2654,6 +2654,59 @@ const MMP = {
 }
 
 MMP.init();
+window.MMP = MMP;
+
+// ===== Musicplayer ↔ MusicBroadcast 互斥 =====
+// 兩者都是同一頁面的 audio 輸出；Musicplayer 開始播放時主動讓
+// MusicBroadcast 離線，MusicBroadcast ONLINE 時反過來暫停 Musicplayer。
+function initMusicPlayerBroadcastCoordination(player) {
+    const PLAYING_KEY = 'music-player-playing'
+    let reporting = false
+
+    function report(playing) {
+        if (reporting) return
+        reporting = true
+        try { localStorage.setItem(PLAYING_KEY, playing ? '1' : '0') } catch (e) {}
+        try {
+            window.dispatchEvent(new CustomEvent('hfs:musicplayer-state', {
+                detail: { playing: !!playing }
+            }))
+        } catch (e) {}
+        reporting = false
+    }
+
+    function attach(audio) {
+        if (!audio || audio.__mmpBroadcastBound) return
+        audio.__mmpBroadcastBound = true
+        audio.addEventListener('play', function() { report(true) })
+        audio.addEventListener('playing', function() { report(true) })
+        audio.addEventListener('pause', function() { report(false) })
+        audio.addEventListener('ended', function() { report(false) })
+        audio.addEventListener('emptied', function() { report(false) })
+    }
+
+    attach(player.audioElement)
+    report(player.audioElement ? !player.audioElement.paused : false)
+
+    function pauseForBroadcast(online) {
+        if (!online) return
+        const audio = player.audioElement
+        if (player.isPlaying || (audio && !audio.paused)) {
+            player.pause()
+        }
+    }
+
+    window.addEventListener('hfs:musicbroadcast-state', function(e) {
+        pauseForBroadcast(!!(e && e.detail && e.detail.online))
+    })
+    window.addEventListener('storage', function(e) {
+        if (e && e.key === 'music-keep-alive') pauseForBroadcast(e.newValue === 'true')
+    })
+    window.addEventListener('beforeunload', function() { report(false) })
+}
+
+initMusicPlayerBroadcastCoordination(MMP);
+
 
 window.addEventListener('beforeunload', () => {
     MMP.dispose();

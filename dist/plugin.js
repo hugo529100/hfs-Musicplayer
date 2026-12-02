@@ -1,5 +1,5 @@
-exports.description = "A clean and pure music player with high-resolution audio support"
-exports.version = 9.3
+﻿exports.description = "A clean and pure music player with high-resolution audio support"
+exports.version = 9.5
 exports.apiRequired = 9.5
 exports.repo = "hugo529100/hfs-Musicplayer"
 exports.frontend_css = "style.css"
@@ -48,7 +48,7 @@ exports.config = {
     use_file_list: {
         showIf: x => x.config_tab === 'playback',
         frontend: true,
-        label: "Show 'Play audio' button (➤) in file list",
+        label: "Show 'Play audio' button (鉃? in file list",
         helperText: "Show a 'Play audio' button on each audio file row in the file list.",
         type: 'boolean',
         defaultValue: false
@@ -193,7 +193,7 @@ exports.configDialog = { maxWidth: '55em' }
 
 exports.changelog = [
     {
-        "version": 9.3,
+        "version": 9.5,
         "message": "Remove List-cache coupling: no more lc-frozen detection, lc_meta/lc_all calls, or frozen-list fallback. Playlists now always come from HFS's normal list API and the player's own folder cache.",
     },
     {
@@ -511,13 +511,13 @@ exports.init = api => {
         return new Promise((resolve) => {
             proc.on('error', () => {
                 if (api.getConfig('debug_ffmpeg')) {
-                    api.log('[Musicplayer+] ⚠️ FFmpeg not found')
+                    api.log('[Musicplayer+] 鈿狅笍 FFmpeg not found')
                 }
                 resolve(false)
             })
             proc.on('exit', (code) => {
                 if (api.getConfig('debug_ffmpeg')) {
-                    api.log(`[Musicplayer+] ${code === 0 ? '✅ FFmpeg ready' : '⚠️ FFmpeg check failed'}`)
+                    api.log(`[Musicplayer+] ${code === 0 ? '鉁?FFmpeg ready' : '鈿狅笍 FFmpeg check failed'}`)
                 }
                 resolve(code === 0)
             })
@@ -600,7 +600,7 @@ exports.init = api => {
 
                 if (ctx.socket.closed) return
 
-                // ===== 轨道 A: 快速 AAC 流 =====
+                // ===== 杞ㄩ亾 A: 蹇€?AAC 娴?=====
                 const streamArgs = buildStreamArgs(ext, src)
                 debugLog(`Stream FFmpeg: ${streamArgs.join(' ')}`)
 
@@ -634,7 +634,7 @@ exports.init = api => {
                     streamProc.stderr.on('data', () => {})
                 }
 
-                // ===== 轨道 B: 后台 WAV 缓存 =====
+                // ===== 杞ㄩ亾 B: 鍚庡彴 WAV 缂撳瓨 =====
                 const dsdMode = api.getConfig('dsd_conversion_mode') || 'ultra'
                 if (api.getConfig('enable_cache') !== false) {
                     cacheAudio(src, ext, dsdMode).catch(e => {
@@ -642,12 +642,12 @@ exports.init = api => {
                     })
                 }
 
-                // ===== 方案3: 完全绕过 koa,直接写 ctx.res =====
+                // ===== 鏂规3: 瀹屽叏缁曡繃 koa,鐩存帴鍐?ctx.res =====
                 try {
-                    // 1. 禁止 koa 接管响应
+                    // 1. 绂佹 koa 鎺ョ鍝嶅簲
                     ctx.respond = false
 
-                    // 2. 强制设置响应头(清掉 HFS 之前设置的所有相关头)
+                    // 2. 寮哄埗璁剧疆鍝嶅簲澶?娓呮帀 HFS 涔嬪墠璁剧疆鐨勬墍鏈夌浉鍏冲ご)
                     try {
                         ctx.res.statusCode = 200
                         ctx.res.removeHeader('Content-Length')
@@ -664,10 +664,10 @@ exports.init = api => {
                         debugLog(`Header setup error: ${e.message}`)
                     }
 
-                    // 3. 直接 pipe FFmpeg stdout 到原生响应
+                    // 3. 鐩存帴 pipe FFmpeg stdout 鍒板師鐢熷搷搴?
                     streamProc.stdout.pipe(ctx.res)
 
-                    // 4. 流结束/出错时结束响应
+                    // 4. 娴佺粨鏉?鍑洪敊鏃剁粨鏉熷搷搴?
                     streamProc.stdout.on('end', () => {
                         try { ctx.res.end() } catch (e) {}
                     })
@@ -675,7 +675,7 @@ exports.init = api => {
                         try { ctx.res.end() } catch (e) {}
                     })
 
-                    // 5. 客户端断开时杀进程
+                    // 5. 瀹㈡埛绔柇寮€鏃舵潃杩涚▼
                     ctx.req.on('close', () => {
                         debugLog(`Client disconnected, cleaning stream PID ${streamProc.pid}`)
                         cleanupProcess(streamProc)
@@ -691,3 +691,4 @@ exports.init = api => {
         }
     }
 }
+
