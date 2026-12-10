@@ -128,8 +128,8 @@ migrateLegacyPlayerPosition()
 const MMP = {
     cfg,
     audio_formats: cfg.enable_lossless_and_cache 
-        ? /\.(aac|flac|mka|mp3|ogg|opus|wav|wma|m4a|aif|aiff|alac|dsd|dsf|dff|ape)$/i
-        : /\.(aac|flac|mka|mp3|ogg|opus|wav|m4a)$/i,
+        ? /\.(aac|flac|mka|mp3|ogg|opus|wav|wma|m4a|aif|aiff|alac|dsd|dsf|dff|ape|m3u)$/i
+        : /\.(aac|flac|mka|mp3|ogg|opus|wav|m4a|m3u)$/i,
     needTranscodeFormats: /\.(dsd|dsf|dff|aif|aiff|ape|alac)$/i,
     playlist: [],
     index: 0,
@@ -329,6 +329,7 @@ const MMP = {
                     } else {
                         if (/\.(mp3|flac|wav|ogg|m4a|aac|opus|wma|aiff)$/i.test(fileName)) {
                             allFiles.push({ name: fileName, uri: url, size: 0 });
+                            if (allFiles.length >= 200) break
                         }
                     }
                 }
@@ -1008,8 +1009,13 @@ const MMP = {
         }
         if (forceRefresh || !this.folderCache.has(folderUri)) {
             const playlist = await this.fetchPlaylistFromServer(folderUri)
-            this.folderCache.set(folderUri, playlist)
-            this.persistPlaylistData()
+            // Never persist an empty/failed listing: a transient 404 or a folder
+            // being rebuilt by List-cache would otherwise stick until the player
+            // is closed and reopened.
+            if (playlist.length) {
+                this.folderCache.set(folderUri, playlist)
+                this.persistPlaylistData()
+            }
             return playlist
         }
         return this.folderCache.get(folderUri)
@@ -1119,6 +1125,27 @@ const MMP = {
     </div>`;
         document.body.insertAdjacentHTML('beforeend', playerHTML)
         this.audioElement = document.querySelector('#mmp-audio audio')
+        // Safety: if HFS hides/removes the player shell without using the close
+        // button, or the page is being dismissed, never leave audio running.
+        try {
+            const shell = document.getElementById('mmp-audio')
+            if (shell && !this._shellVisibilityObserver && window.MutationObserver) {
+                this._shellVisibilityObserver = new MutationObserver(() => {
+                    const visible = shell.isConnected && getComputedStyle(shell).display !== 'none'
+                    if (!visible && this.audioElement && !this.audioElement.paused) {
+                        this._userWantsPlay = false
+                        this.audioElement.pause()
+                        this.isPlaying = false
+                    }
+                })
+                this._shellVisibilityObserver.observe(shell, { attributes: true, attributeFilter: ['style', 'class'] })
+            }
+            if (!this._pageHideStopBound) {
+                this._pageHideStopBound = true
+                window.addEventListener('pagehide', () => this.pause(), true)
+                window.addEventListener('beforeunload', () => this.pause(), true)
+            }
+        } catch (e) {}
         this.applyPlayerPositionClasses()
         this.addFileMenuButton()
         document.querySelector('.mmp-position-btn')?.addEventListener('click', () => this.togglePlayerPosition())
@@ -1704,29 +1731,40 @@ const MMP = {
                 return this.play(this.playlist[this.index])
             }
         }
-        const playlist = await this.getPlaylist(folderUri)
-        this.originalPlaylistOrder = [...playlist];
-        if (this.shuffleEnabled) {
-            const currentSong = playlist.find(f => 
-                f.uri === entry.uri || decodeURIComponent(f.uri) === decodeURIComponent(entry.uri)
-            );
-            const otherSongs = playlist.filter(f => f !== currentSong);
-            for (let i = otherSongs.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [otherSongs[i], otherSongs[j]] = [otherSongs[j], otherSongs[i]];
-            }
-            this.playlist = currentSong ? [currentSong, ...otherSongs] : [...otherSongs];
-            this.index = 0;
-            this.shuffledPlaylist = [...this.playlist];
-        } else {
-            this.playlist = playlist;
-            const idx = this.playlist.findIndex(f =>
-                f.uri === entry.uri || decodeURIComponent(f.uri) === decodeURIComponent(entry.uri)
-            )
-            this.index = idx >= 0 ? idx : 0
-        }
+        // Start the clicked file immediately. Building the rest of the queue
+        // (and loading cover thumbnails) must never delay the player or the
+        // first audio request.
+        const name = entry.name || decodeURIComponent(String(entry.uri).split('/').pop() || '')
+        this.playlist = [{ name, uri: entry.uri }]
+        this.originalPlaylistOrder = [...this.playlist]
+        this.index = 0
         this.currentFolder = folderUri
-        this.play(this.playlist[this.index])
+        const playPromise = this.play(this.playlist[0])
+        void this.getPlaylist(folderUri).then(playlist => {
+            if (!playlist.length || this.currentPlayingUri !== entry.uri || this.currentFolder !== folderUri) return
+            this.originalPlaylistOrder = [...playlist]
+            if (this.shuffleEnabled) {
+                const currentSong = playlist.find(f =>
+                    f.uri === entry.uri || decodeURIComponent(f.uri) === decodeURIComponent(entry.uri)
+                )
+                const otherSongs = playlist.filter(f => f !== currentSong)
+                for (let i = otherSongs.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [otherSongs[i], otherSongs[j]] = [otherSongs[j], otherSongs[i]]
+                }
+                this.playlist = currentSong ? [currentSong, ...otherSongs] : [...otherSongs]
+                this.index = 0
+                this.shuffledPlaylist = [...this.playlist]
+            }
+            else {
+                this.playlist = playlist
+                const idx = this.playlist.findIndex(f =>
+                    f.uri === entry.uri || decodeURIComponent(f.uri) === decodeURIComponent(entry.uri)
+                )
+                this.index = idx >= 0 ? idx : 0
+            }
+        }).catch(() => {})
+        return playPromise
     },
 
     async play(entry) {
@@ -1833,7 +1871,14 @@ const MMP = {
                     }
                     this.startCacheProbe(entry.uri)
                 } else {
-                    if (this.cfg.enable_cache) {
+                    // CloudMusics already streams and caches on the server.
+                    // Waiting for a client-side full download here made the
+                    // player sit at "Decoding" until the whole track arrived.
+                    const isCloudMusics = /\/CloudMusics\//.test(entry.uri) || /\/_radio_stream(?:\?|$)/.test(entry.uri)
+                    if (isCloudMusics) {
+                        audio.src = entry.uri
+                    }
+                    else if (this.cfg.enable_cache) {
                         try {
                             const response = await fetch(entry.uri)
                             const arrayBuffer = await response.arrayBuffer()
@@ -1847,15 +1892,13 @@ const MMP = {
                             }
                         } catch (fetchError) {
                             audio.src = entry.uri
-                            if (this.currentBitrate === 0) {
-                                setTimeout(() => { this.calculateAndCacheBitrate(audio, entry) }, 1000)
-                            }
                         }
-                    } else {
+                    }
+                    else {
                         audio.src = entry.uri
-                        if (this.currentBitrate === 0) {
-                            setTimeout(() => { this.calculateAndCacheBitrate(audio, entry) }, 1000)
-                        }
+                    }
+                    if (this.currentBitrate === 0) {
+                        setTimeout(() => { this.calculateAndCacheBitrate(audio, entry) }, 1000)
                     }
                     this.isTranscoded = false
                     this.ffmpegAttempted = false

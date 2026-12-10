@@ -1,5 +1,5 @@
-﻿exports.description = "A clean and pure music player with high-resolution audio support"
-exports.version = 9.5
+exports.description = "A clean and pure music player with high-resolution audio support"
+exports.version = 10.1
 exports.apiRequired = 9.5
 exports.repo = "hugo529100/hfs-Musicplayer"
 exports.frontend_css = "style.css"
@@ -193,7 +193,7 @@ exports.configDialog = { maxWidth: '55em' }
 
 exports.changelog = [
     {
-        "version": 9.5,
+        "version": 10.1,
         "message": "Remove List-cache coupling: no more lc-frozen detection, lc_meta/lc_all calls, or frozen-list fallback. Playlists now always come from HFS's normal list API and the player's own folder cache.",
     },
     {
@@ -231,7 +231,7 @@ exports.init = api => {
         'flac', 'wav', 'aiff', 'aif', 'alac', 'ape',
         'dsf', 'dsd', 'dff',
         'mp3', 'm4a', 'aac', 'ogg', 'opus', 'wma',
-        'mka', 'mkv'
+        'mka', 'mkv', 'm3u'
     ]
 
     const NEEDS_TRANSCODE_EXTS = [
